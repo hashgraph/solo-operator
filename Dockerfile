@@ -3,7 +3,7 @@
 # Selector stage: pick the pre-compiled binary for the target architecture.
 # TARGETARCH is set by docker buildx to the target platform (amd64/arm64),
 # which matches our binary suffix — unlike uname -m which reflects the builder.
-FROM debian:bookworm-slim@sha256:7ff6ba31527b9e336162fa061746c366c4b2032f4d2cff2078bea43f78efe3f8 AS selector
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS selector
 
 ARG TARGETARCH
 
@@ -15,7 +15,7 @@ RUN cd /tmp && \
     chmod +x /manager
 
 # Final stage
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:18f4cc26c9ffa7f20a359298be7deadac5c607c8e03a02b8119f1a5fc2f82c99
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 WORKDIR /
 
