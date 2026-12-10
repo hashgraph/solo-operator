@@ -54,7 +54,7 @@ jobs:
       id-token: write
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -66,7 +66,7 @@ jobs:
 
       - name: Setup Go
         id: setup-go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -99,7 +99,7 @@ jobs:
           driver-opts: network=host,image=ghcr.io/hashgraph/runner-images/buildkit:buildx-stable-1
 
       - name: Docker Login (GitHub)
-        uses: step-security/docker-login-action@8c7b695d8738c5699a679ff5254baf0f19f20a94 # v4.6.0
+        uses: step-security/docker-login-action@94581410a0d6e47c133c0c114034185395bf0a32 # v4.8.0
         with:
           registry: ${{ env.GH_OCI_REGISTRY }}
           username: ${{ github.actor }}
@@ -108,7 +108,7 @@ jobs:
       - name: Setup JFrog CLI
         id: jfrog-cli
         if: ${{ inputs.jfrog-enabled }}
-        uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: ${{ vars.JF_URL }}
         with:
@@ -116,7 +116,7 @@ jobs:
 
       - name: Docker Login (JFrog)
         if: ${{ inputs.jfrog-enabled }}
-        uses: step-security/docker-login-action@8c7b695d8738c5699a679ff5254baf0f19f20a94 # v4.6.0
+        uses: step-security/docker-login-action@94581410a0d6e47c133c0c114034185395bf0a32 # v4.8.0
         with:
           registry: ${{ env.JF_OCI_REGISTRY }}
           username: ${{ steps.jfrog-cli.outputs.oidc-user }}
