@@ -555,7 +555,7 @@ type ConsensusPVCConfig struct {
 	// +optional
 	Upgrade *corev1.PersistentVolumeClaimSpec `json:"upgrade,omitempty"`
 
-	// → HapiApp2.0/data/tss; required with TSS (set tss.tssKeysPath=data/tss), emptyDir loses keys on restart.
+	// → HapiApp2.0/data/tss; required with TSS (set tss.tssKeysPath=data/tss), keys are lost on restart without it.
 	// +optional
 	Tss *corev1.PersistentVolumeClaimSpec `json:"tss,omitempty"`
 

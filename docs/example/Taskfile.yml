@@ -195,11 +195,12 @@ tasks:
   reset:blocknode:
     desc: Before a fresh genesis, delete the block node and its PVCs so it does not keep the previous network's ledger id
     internal: true
+    # node0-saved exists only once a network has been deployed; skip the reset then
     status:
       - kubectl get pvc node0-saved -n solo-orbit
     cmds:
-      - kubectl delete -f helmcapsule/block-node.yaml --ignore-not-found || true
-      - kubectl delete pvc -n solo-orbit -l app.kubernetes.io/instance=block-node --ignore-not-found || true
+      - kubectl delete -f helmcapsule/block-node.yaml --ignore-not-found
+      - kubectl delete pvc -n solo-orbit -l app.kubernetes.io/instance=block-node --ignore-not-found
 
   deploy:blocknode:capsule:
     desc: Deploy the block node HelmCapsule and wait until Ready
@@ -213,7 +214,32 @@ tasks:
   verify:blocknode:
     desc: Check after deploy:blocknode that the block node verifies node0's blocks and node0's keys survive a restart
     vars:
-      SIGNING_KEYS: 'cd /opt/hgcapp/services-hedera/HapiApp2.0/data/tss && find . -type f | sort | xargs sha256sum'
+      SIGNING_KEYS: 'cd /opt/hgcapp/services-hedera/HapiApp2.0/data/tss && find . -type f | sort | xargs -r sha256sum'
+    cmds:
+      - task: verify:blocknode:signing
+      - |
+        set -eu
+        BEFORE=$(kubectl exec -n solo-orbit node0-0 -c consensus-node -- sh -c '{{.SIGNING_KEYS}}')
+        [ -n "$BEFORE" ] || { echo "no signing keys on node0"; exit 1; }
+        kubectl delete pod -n solo-orbit node0-0 --wait=true
+        until kubectl get pod -n solo-orbit node0-0 >/dev/null 2>&1; do sleep 2; done
+        kubectl wait --for=condition=ready pod/node0-0 -n solo-orbit --timeout=600s
+        AFTER=$(kubectl exec -n solo-orbit node0-0 -c consensus-node -- sh -c '{{.SIGNING_KEYS}}')
+        [ "$BEFORE" = "$AFTER" ] || { echo "signing keys changed after restart"; exit 1; }
+        echo ">> node0 keys survived a restart"
+      - task: verify:blocknode:signing
+      - |
+        set -eu
+        echo ">> Letting node0 stream blocks after the restart..."
+        sleep 30
+        if kubectl logs -n solo-orbit -l app.kubernetes.io/instance=block-node --tail=-1 | grep -q "rejected the block signature"; then
+          echo "block node rejected a block"; exit 1
+        fi
+        echo ">> Block node verified"
+
+  verify:blocknode:signing:
+    desc: Wait for node0 to sign blocks and the block node to verify them
+    internal: true
     cmds:
       - |
         set -eu
@@ -236,16 +262,6 @@ tasks:
           [ "$i" -eq 60 ] && { echo "block node is not verifying blocks"; exit 1; }
           sleep 10
         done
-      - |
-        set -eu
-        BEFORE=$(kubectl exec -n solo-orbit node0-0 -c consensus-node -- sh -c '{{.SIGNING_KEYS}}')
-        [ -n "$BEFORE" ] || { echo "no signing keys on node0"; exit 1; }
-        kubectl delete pod -n solo-orbit node0-0 --wait=true
-        until kubectl get pod -n solo-orbit node0-0 >/dev/null 2>&1; do sleep 2; done
-        kubectl wait --for=condition=ready pod/node0-0 -n solo-orbit --timeout=600s
-        AFTER=$(kubectl exec -n solo-orbit node0-0 -c consensus-node -- sh -c '{{.SIGNING_KEYS}}')
-        [ "$BEFORE" = "$AFTER" ] || { echo "signing keys changed after restart"; exit 1; }
-        echo ">> Block node verified, keys survived a restart"
 
   status:
     desc: Show status of all consensus capsules, pods, and services

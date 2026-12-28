@@ -1996,7 +1996,7 @@ spec:
                     type: object
                   tss:
                     description: → HapiApp2.0/data/tss; required with TSS (set tss.tssKeysPath=data/tss),
-                      emptyDir loses keys on restart.
+                      keys are lost on restart without it.
                     properties:
                       accessModes:
                         description: |-

@@ -707,36 +707,35 @@ func TestStatefulSetVolumes_WithPVC(t *testing.T) {
 
 func TestStatefulSetVolumes_Tss(t *testing.T) {
 	r := &StatefulSetSubReconciler{}
-	tssVolume := func(capsule *operatorv1alpha1.ConsensusCapsule) (corev1.Volume, corev1.VolumeMount) {
+	tssVolume := func(capsule *operatorv1alpha1.ConsensusCapsule) (*corev1.Volume, *corev1.VolumeMount) {
 		volumes, mounts := r.buildVolumes(capsule, false)
-		var vol corev1.Volume
-		var mount corev1.VolumeMount
-		for _, v := range volumes {
-			if v.Name == VolumeTypeTss {
-				vol = v
+		var vol *corev1.Volume
+		var mount *corev1.VolumeMount
+		for i := range volumes {
+			if volumes[i].Name == VolumeTypeTss {
+				vol = &volumes[i]
 			}
 		}
-		for _, m := range mounts {
-			if m.Name == VolumeTypeTss {
-				mount = m
+		for i := range mounts {
+			if mounts[i].Name == VolumeTypeTss {
+				mount = &mounts[i]
 			}
 		}
 		return vol, mount
 	}
 
 	capsule := newTestCapsule()
-	v, m := tssVolume(capsule)
-	if v.EmptyDir == nil {
-		t.Error("expected tss to fall back to emptyDir")
-	}
-	if m.MountPath != HapiBase+"/data/tss" || m.ReadOnly {
-		t.Errorf("unexpected tss mount: %+v", m)
+	if v, m := tssVolume(capsule); v != nil || m != nil {
+		t.Errorf("expected no tss volume without a PVC, got %+v %+v", v, m)
 	}
 
 	capsule.Spec.PersistentVolumeClaims = &operatorv1alpha1.ConsensusPVCConfig{Tss: &corev1.PersistentVolumeClaimSpec{}}
-	v, _ = tssVolume(capsule)
-	if v.PersistentVolumeClaim == nil || v.PersistentVolumeClaim.ClaimName != "node0-tss" {
-		t.Errorf("expected tss PVC node0-tss, got %+v", v.VolumeSource)
+	v, m := tssVolume(capsule)
+	if v == nil || v.PersistentVolumeClaim == nil || v.PersistentVolumeClaim.ClaimName != "node0-tss" {
+		t.Fatalf("expected tss PVC node0-tss, got %+v", v)
+	}
+	if m == nil || m.MountPath != HapiBase+"/data/tss" || m.ReadOnly {
+		t.Errorf("unexpected tss mount: %+v", m)
 	}
 }
 

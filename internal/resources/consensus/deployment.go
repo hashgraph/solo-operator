@@ -469,7 +469,6 @@ func (r *StatefulSetSubReconciler) buildVolumes(capsule *operatorv1alpha1.Consen
 		{VolumeTypeSaved, HapiBase + "/data/saved", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.Saved })},
 		{VolumeTypeState, HapiBase + "/state", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.State })},
 		{VolumeTypeUpgrade, HapiBase + "/data/upgrade", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.Upgrade })},
-		{VolumeTypeTss, HapiBase + "/data/tss", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.Tss })},
 		{VolumeTypeBlocks, PathBlockStreams, streamsSpec(func(s *operatorv1alpha1.ConsensusPVCStreams) *corev1.PersistentVolumeClaimSpec { return s.Block })},
 		{VolumeTypeRecords, PathRecordStreams, streamsSpec(func(s *operatorv1alpha1.ConsensusPVCStreams) *corev1.PersistentVolumeClaimSpec { return s.Record })},
 		{VolumeTypeEvents, PathEventsStreams, streamsSpec(func(s *operatorv1alpha1.ConsensusPVCStreams) *corev1.PersistentVolumeClaimSpec { return s.Events })},
@@ -478,6 +477,11 @@ func (r *StatefulSetSubReconciler) buildVolumes(capsule *operatorv1alpha1.Consen
 	for _, v := range pvcVolumes {
 		volumes = append(volumes, volumeOrEmptyDir(v.name, PVCName(capsule, v.name), v.spec))
 		volumeMounts = append(volumeMounts, corev1.VolumeMount{Name: v.name, MountPath: v.mountPath})
+	}
+	// Only with a PVC: an always-present volume would roll every node at once on operator upgrade.
+	if hasTssPVC(capsule) {
+		volumes = append(volumes, volumeOrEmptyDir(VolumeTypeTss, PVCName(capsule, VolumeTypeTss), pvc.Tss))
+		volumeMounts = append(volumeMounts, corev1.VolumeMount{Name: VolumeTypeTss, MountPath: HapiBase + "/data/tss"})
 	}
 
 	// ── Secret volumes ───────────────────────────────────────────────────────
