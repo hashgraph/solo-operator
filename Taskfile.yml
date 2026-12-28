@@ -522,10 +522,13 @@ tasks:
       - kind create cluster --name {{.NIGHTLY_CLUSTER}}
       - task: kind:metallb
       - task: docker:build
+      - task: docker:build:uc
       - kind load docker-image {{.IMG}} --name {{.NIGHTLY_CLUSTER}}
+      - kind load docker-image {{.UC_IMG}} --name {{.NIGHTLY_CLUSTER}}
       - helm upgrade --install solo-operator charts/solo-operator --namespace solo-operator --create-namespace --wait --timeout 120s --set image.tag=dev --set image.pullPolicy=Never
       - kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=solo-operator -n solo-operator --timeout=120s
-      - task -d test/nightly deploy
+      - task -d docs/example deploy:blocknode
+      - task -d docs/example verify:blocknode
       - echo "Nightly test passed"
 
   tools:

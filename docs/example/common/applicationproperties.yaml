@@ -35,6 +35,8 @@ spec:
     staking.periodMins=1
     nodes.updateAccountIdAllowed=true
     blockStream.streamMode=RECORDS
+    tss.hintsEnabled=false
+    tss.historyEnabled=false
     scheduling.longTermEnabled=false
     bootstrap.throttleDefsJson.resource=data/config/genesis-throttles.json
     cache.warmThreads=6

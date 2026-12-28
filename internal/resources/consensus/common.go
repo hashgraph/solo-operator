@@ -103,6 +103,7 @@ const (
 	VolumeTypeSaved   = "saved"
 	VolumeTypeState   = "state"
 	VolumeTypeUpgrade = "upgrade"
+	VolumeTypeTss     = "tss"
 	VolumeTypeBlocks  = "blocks"
 	VolumeTypeRecords = "records"
 	VolumeTypeEvents  = "events"

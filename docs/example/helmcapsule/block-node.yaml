@@ -10,7 +10,7 @@ spec:
   chart:
     repo: oci://ghcr.io/hiero-ledger/hiero-block-node
     chart: block-node-server
-    version: "0.44.2"
+    version: "0.48.0"
 
   component: block-node
 
@@ -53,3 +53,4 @@ spec:
       #     - address: "<peer-release>-block-node-server.solo-orbit.svc.cluster.local"
       #       port: 40840
       #       priority: 1
+      # A block node joining an existing TSS network also needs ROSTER_BOOTSTRAP_TSS_BLOCK_NODE_SOURCES_PATH.

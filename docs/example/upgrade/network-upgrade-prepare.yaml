@@ -16,21 +16,21 @@
 apiVersion: operator.solo.hiero.org/v1alpha1
 kind: NetworkUpgradePrepare
 metadata:
-  name: upgrade-0-74-2-prepare
+  name: upgrade-0-79-4-prepare
   namespace: solo-orbit
   labels:
-    operator.solo.hiero.org/operation-id: upgrade-0-74-2
+    operator.solo.hiero.org/operation-id: upgrade-0-79-4
     operator.solo.hiero.org/step: prepare
 spec:
   orbit: solo-orbit
-  operationId: upgrade-0-74-2
+  operationId: upgrade-0-79-4
   images:
     consensusNode:
-      version: "0.74.2"
+      version: "0.79.4"
       deterministic:
         supported: false
       registries:
-        - image: gcr.io/hedera-registry/consensus-node:0.74.2
+        - image: gcr.io/hedera-registry/consensus-node:0.79.4
           layerHashes:
             linux/amd64:
               - sha256:2e45d3d37f61a52e943f9099c530f861ec1309565de43af8eece36c1e6e56c2d

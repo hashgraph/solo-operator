@@ -9,7 +9,7 @@ includes:
 vars:
   BLOCKNODE: '{{.BLOCKNODE | default "false"}}'
   # Must match the consensus-node imageTag in node*/consensus-capsule.yaml.
-  CN_VERSION: '{{.CN_VERSION | default "0.77.2"}}'
+  CN_VERSION: '{{.CN_VERSION | default "0.79.3"}}'
   YAHCLI_IMG: 'gcr.io/hedera-registry/yahcli:{{.CN_VERSION}}'
   YAHCLI_SRC: '{{.YAHCLI_SRC | default (print "/tmp/hiero-consensus-node-v" .CN_VERSION)}}'
   # Well-known local 0.0.2 genesis key.
@@ -187,9 +187,19 @@ tasks:
     cmds:
       - task: cluster
       - task: setup
+      - task: reset:blocknode
       - task: deploy:blocknode:capsule
       - task deploy BLOCKNODE=true
       - kubectl apply -f helmcapsule/mirror-pinger.yaml
+
+  reset:blocknode:
+    desc: Before a fresh genesis, delete the block node and its PVCs so it does not keep the previous network's ledger id
+    internal: true
+    status:
+      - kubectl get pvc node0-saved -n solo-orbit
+    cmds:
+      - kubectl delete -f helmcapsule/block-node.yaml --ignore-not-found || true
+      - kubectl delete pvc -n solo-orbit -l app.kubernetes.io/instance=block-node --ignore-not-found || true
 
   deploy:blocknode:capsule:
     desc: Deploy the block node HelmCapsule and wait until Ready
@@ -199,6 +209,43 @@ tasks:
       - kubectl apply -f helmcapsule/block-node.yaml
       - kubectl wait --for=condition=Ready helmcapsule/block-node -n solo-orbit --timeout=15m
       - kubectl get helmcapsule block-node -n solo-orbit -o jsonpath='{.status.outputs}{"\n"}'
+
+  verify:blocknode:
+    desc: Check after deploy:blocknode that the block node verifies node0's blocks and node0's keys survive a restart
+    vars:
+      SIGNING_KEYS: 'cd /opt/hgcapp/services-hedera/HapiApp2.0/data/tss && find . -type f | sort | xargs sha256sum'
+    cmds:
+      - |
+        set -eu
+        echo ">> Waiting for node0 to sign blocks..."
+        for i in $(seq 1 60); do
+          if kubectl exec -n solo-orbit node0-0 -c consensus-node -- \
+            grep -q "TSS protocol ready to sign blocks" /opt/hgcapp/services-hedera/HapiApp2.0/output/hgcaa.log; then
+            break
+          fi
+          [ "$i" -eq 60 ] && { echo "node0 is not signing blocks"; exit 1; }
+          sleep 10
+        done
+      - |
+        set -eu
+        echo ">> Waiting for the block node to verify blocks..."
+        for i in $(seq 1 60); do
+          LOGS=$(kubectl logs -n solo-orbit -l app.kubernetes.io/instance=block-node --tail=-1)
+          if echo "$LOGS" | grep -q "rejected the block signature"; then echo "block node rejected a block"; exit 1; fi
+          if echo "$LOGS" | grep -q "Updated TSS data"; then break; fi
+          [ "$i" -eq 60 ] && { echo "block node is not verifying blocks"; exit 1; }
+          sleep 10
+        done
+      - |
+        set -eu
+        BEFORE=$(kubectl exec -n solo-orbit node0-0 -c consensus-node -- sh -c '{{.SIGNING_KEYS}}')
+        [ -n "$BEFORE" ] || { echo "no signing keys on node0"; exit 1; }
+        kubectl delete pod -n solo-orbit node0-0 --wait=true
+        until kubectl get pod -n solo-orbit node0-0 >/dev/null 2>&1; do sleep 2; done
+        kubectl wait --for=condition=ready pod/node0-0 -n solo-orbit --timeout=600s
+        AFTER=$(kubectl exec -n solo-orbit node0-0 -c consensus-node -- sh -c '{{.SIGNING_KEYS}}')
+        [ "$BEFORE" = "$AFTER" ] || { echo "signing keys changed after restart"; exit 1; }
+        echo ">> Block node verified, keys survived a restart"
 
   status:
     desc: Show status of all consensus capsules, pods, and services
@@ -279,12 +326,12 @@ tasks:
     desc: "Step 1 — apply a per-node NetworkUpgradePrepare and wait for the operator to validate images"
     internal: true
     cmds:
-      # Per-node operationId (node<N>-upgrade-0-74-2), as the UC mints per node in
+      # Per-node operationId (node<N>-upgrade-0-79-4), as the UC mints per node in
       # the real HFS flow; yq stamps identity onto the shared images template.
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          OP="${NODE}-upgrade-0-74-2"
+          OP="${NODE}-upgrade-0-79-4"
           echo ">> Applying NetworkUpgradePrepare for ${NODE} (operationId ${OP})..."
           yq eval "
             .metadata.name = \"${OP}-prepare\" |
@@ -295,9 +342,9 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          echo ">> Waiting for ${NODE}-upgrade-0-74-2-prepare to succeed..."
+          echo ">> Waiting for ${NODE}-upgrade-0-79-4-prepare to succeed..."
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
-            networkupgradeprepare/${NODE}-upgrade-0-74-2-prepare -n solo-orbit --timeout=120s
+            networkupgradeprepare/${NODE}-upgrade-0-79-4-prepare -n solo-orbit --timeout=120s
         done
       - echo ">> All per-node Prepares succeeded"
 
@@ -309,7 +356,7 @@ tasks:
         set -eu
         SCHEDULED_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
         for NODE in node0 node1 node2 node3; do
-          OP="${NODE}-upgrade-0-74-2"
+          OP="${NODE}-upgrade-0-79-4"
           SELECTED=$(kubectl get networkupgradeprepare ${OP}-prepare -n solo-orbit \
             -o jsonpath='{.status.selectedSources}')
           if [ -z "$SELECTED" ] || [ "$SELECTED" = "null" ]; then
@@ -338,9 +385,9 @@ tasks:
                 scheduledTime: $scheduledTime,
                 images: {
                   consensusNode: {
-                    version: "0.74.2",
+                    version: "0.79.4",
                     deterministic: {supported: false},
-                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.74.2"}]
+                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.79.4"}]
                   }
                 },
                 selectedSources: $selectedSources
@@ -350,9 +397,9 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          echo ">> Waiting for ${NODE}-upgrade-0-74-2-freeze to succeed..."
+          echo ">> Waiting for ${NODE}-upgrade-0-79-4-freeze to succeed..."
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
-            networkupgradefreeze/${NODE}-upgrade-0-74-2-freeze -n solo-orbit --timeout=120s
+            networkupgradefreeze/${NODE}-upgrade-0-79-4-freeze -n solo-orbit --timeout=120s
         done
       - echo ">> All per-node Freeze CRs succeeded — submitting FREEZE_ONLY transaction via hashfreeze..."
       - task: upgrade:hashfreeze
@@ -397,7 +444,7 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          OP="${NODE}-upgrade-0-74-2"
+          OP="${NODE}-upgrade-0-79-4"
           SELECTED=$(kubectl get networkupgradeprepare ${OP}-prepare -n solo-orbit \
             -o jsonpath='{.status.selectedSources}')
           if [ -z "$SELECTED" ] || [ "$SELECTED" = "null" ]; then
@@ -426,9 +473,9 @@ tasks:
                 consensusNode: $node,
                 images: {
                   consensusNode: {
-                    version: "0.74.2",
+                    version: "0.79.4",
                     deterministic: {supported: false},
-                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.74.2"}]
+                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.79.4"}]
                   }
                 },
                 selectedSources: $selectedSources
@@ -442,7 +489,7 @@ tasks:
         # because the operator races us by writing ReadyForProvisionerDaemon once on
         # admission; a patch landing after that wins (it never reverts PendingNodeUpgrade).
         for NODE in node0 node1 node2 node3; do
-          NAME="${NODE}-upgrade-0-74-2-execute"
+          NAME="${NODE}-upgrade-0-79-4-execute"
           echo ">> Advancing ${NAME} to PendingNodeUpgrade (bypassing UC)..."
           for i in $(seq 1 30); do
             PHASE=$(kubectl get networkupgradeexecute/${NAME} \
@@ -460,7 +507,7 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          NAME="${NODE}-upgrade-0-74-2-execute"
+          NAME="${NODE}-upgrade-0-79-4-execute"
           echo ">> Waiting for ${NAME} to succeed..."
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
             networkupgradeexecute/${NAME} \
@@ -470,7 +517,7 @@ tasks:
       - echo ">> All nodes upgraded successfully"
 
   upgrade:status:
-    desc: Show status of all per-node upgrade CRs (operationId node<N>-upgrade-0-74-2)
+    desc: Show status of all per-node upgrade CRs (operationId node<N>-upgrade-0-79-4)
     internal: true
     cmds:
       # No shared operationId label; list all upgrade CRs in the namespace.

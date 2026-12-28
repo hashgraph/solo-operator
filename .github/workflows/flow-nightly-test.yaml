@@ -4,9 +4,7 @@
 name: Nightly Test
 
 on:
-  # Scheduled runs are temporarily disabled: the test/nightly fixtures use the
-  # old inline ConsensusCapsule schema and fail strict decoding against the
-  # current reference-based config CRs. Re-enable after updating the fixtures.
+  # Scheduled runs stay disabled until a manual run of the docs/example block node flow passes on this runner.
   # Tracking: https://github.com/hashgraph/solo-operator/issues/1142
   # schedule:
   #   - cron: '0 6 * * *'
@@ -105,8 +103,16 @@ jobs:
             --set image.repository=kind-registry:5000/solo-operator \
             --set image.tag=${{ env.VERSION }}
 
-      - name: Run nightly test
-        run: task -d test/nightly deploy
+      - name: Build and Load UC Image
+        run: |
+          task docker:build:uc
+          kind load docker-image ghcr.io/hashgraph/solo-operator/uc:dev --name solo-operator-nightly
+
+      - name: Deploy Network with Block Node
+        run: task -d docs/example deploy:blocknode
+
+      - name: Verify Block Node
+        run: task -d docs/example verify:blocknode
 
       - name: Collect logs
         if: ${{ always() && !cancelled() }}
@@ -114,6 +120,8 @@ jobs:
           mkdir -p logs
           kubectl logs -n solo-operator -l app.kubernetes.io/name=solo-operator --tail=-1 > logs/operator.log 2>&1 || true
           kubectl logs -n solo-orbit -l app.kubernetes.io/component=consensus-node -c consensus-node --tail=-1 > logs/consensus-nodes.log 2>&1 || true
+          kubectl exec -n solo-orbit node0-0 -c consensus-node -- cat /opt/hgcapp/services-hedera/HapiApp2.0/output/hgcaa.log > logs/node0-hgcaa.log 2>&1 || true
+          kubectl logs -n solo-orbit -l app.kubernetes.io/instance=block-node --tail=-1 > logs/block-node.log 2>&1 || true
 
       - name: Publish test logs
         if: ${{ always() && !cancelled() }}

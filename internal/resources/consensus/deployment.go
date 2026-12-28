@@ -469,6 +469,7 @@ func (r *StatefulSetSubReconciler) buildVolumes(capsule *operatorv1alpha1.Consen
 		{VolumeTypeSaved, HapiBase + "/data/saved", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.Saved })},
 		{VolumeTypeState, HapiBase + "/state", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.State })},
 		{VolumeTypeUpgrade, HapiBase + "/data/upgrade", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.Upgrade })},
+		{VolumeTypeTss, HapiBase + "/data/tss", pvcSpec(func(c *operatorv1alpha1.ConsensusPVCConfig) *corev1.PersistentVolumeClaimSpec { return c.Tss })},
 		{VolumeTypeBlocks, PathBlockStreams, streamsSpec(func(s *operatorv1alpha1.ConsensusPVCStreams) *corev1.PersistentVolumeClaimSpec { return s.Block })},
 		{VolumeTypeRecords, PathRecordStreams, streamsSpec(func(s *operatorv1alpha1.ConsensusPVCStreams) *corev1.PersistentVolumeClaimSpec { return s.Record })},
 		{VolumeTypeEvents, PathEventsStreams, streamsSpec(func(s *operatorv1alpha1.ConsensusPVCStreams) *corev1.PersistentVolumeClaimSpec { return s.Events })},
@@ -948,13 +949,13 @@ func (r *StatefulSetSubReconciler) buildUcContainer(capsule *operatorv1alpha1.Co
 	return container
 }
 
-// applyFSGroup sets fsGroup for Cheetah PVC sharing and group-readable key volumes.
+// applyFSGroup sets fsGroup for Cheetah PVC sharing, group-readable key volumes, and the writable TSS PVC.
 func (r *StatefulSetSubReconciler) applyFSGroup(sts *appsv1.StatefulSet, capsule *operatorv1alpha1.ConsensusCapsule) {
 	containers := capsule.Spec.PodProperties.Containers
 	cheetahEnabled := (containers.BlocksUploader != nil && containers.BlocksUploader.Enabled) ||
 		(containers.RecordsUploader != nil && containers.RecordsUploader.Enabled) ||
 		(containers.EventsUploader != nil && containers.EventsUploader.Enabled)
-	if !cheetahEnabled && !mountsSecretKeys(capsule) {
+	if !cheetahEnabled && !mountsSecretKeys(capsule) && !hasTssPVC(capsule) {
 		return
 	}
 	psc := sts.Spec.Template.Spec.SecurityContext
@@ -983,6 +984,11 @@ func warnHostPathVolumes(ctx context.Context, capsule *operatorv1alpha1.Consensu
 func mountsSecretKeys(capsule *operatorv1alpha1.ConsensusCapsule) bool {
 	s := capsule.Spec.Secrets
 	return s != nil && s.HostPath == nil && s.SecretResources != nil
+}
+
+func hasTssPVC(capsule *operatorv1alpha1.ConsensusCapsule) bool {
+	p := capsule.Spec.PersistentVolumeClaims
+	return p != nil && p.Tss != nil
 }
 
 // applyImagePullSecrets collects ImagePullSecrets from every container's SoftwareVersion

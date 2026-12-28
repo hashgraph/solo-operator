@@ -48,6 +48,7 @@ func (r *PVCSubReconciler) Reconcile(ctx context.Context, capsule *operatorv1alp
 		VolumeTypeSaved:   pvcConfig.Saved,
 		VolumeTypeState:   pvcConfig.State,
 		VolumeTypeUpgrade: pvcConfig.Upgrade,
+		VolumeTypeTss:     pvcConfig.Tss,
 	}
 
 	if pvcConfig.Streams != nil {
@@ -130,6 +131,9 @@ func GetPVCNames(capsule *operatorv1alpha1.ConsensusCapsule) []string {
 	}
 	if pvcConfig.Upgrade != nil {
 		names = append(names, PVCName(capsule, VolumeTypeUpgrade))
+	}
+	if pvcConfig.Tss != nil {
+		names = append(names, PVCName(capsule, VolumeTypeTss))
 	}
 	if pvcConfig.Streams != nil {
 		if pvcConfig.Streams.Block != nil {

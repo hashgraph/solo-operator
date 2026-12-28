@@ -11,6 +11,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -143,6 +144,54 @@ var _ = Describe("E2E Tests", func() {
 				Expect(created.Spec.AccountId).To(Equal("0.0.3"))
 
 				// Cleanup
+				Expect(k8sClient.Delete(ctx, capsule)).To(Succeed())
+			})
+
+			It("should persist the TSS PVC spec", func() {
+				capsule := &operatorv1alpha1.ConsensusCapsule{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "node1",
+						Namespace: testNamespace,
+					},
+					Spec: operatorv1alpha1.ConsensusCapsuleSpec{
+						Orbit:                    testNamespace,
+						NodeId:                   1,
+						AccountId:                "0.0.4",
+						Weight:                   1,
+						Log4j2ConfigRef:          "node1-log4j2",
+						SettingsConfigRef:        "node1-settings",
+						ApplicationPropertiesRef: "node1-application-properties",
+						PodProperties: operatorv1alpha1.ConsensusPodProperties{
+							Containers: operatorv1alpha1.ConsensusContainers{
+								ConsensusNode: operatorv1alpha1.ConsensusNodeContainer{
+									Name: "consensus-node",
+									SoftwareVersion: &operatorv1alpha1.SoftwareVersion{
+										Repository: "gcr.io/hedera-registry",
+										ImageName:  "consensus-node",
+										ImageTag:   "0.79.4",
+									},
+								},
+							},
+						},
+						PersistentVolumeClaims: &operatorv1alpha1.ConsensusPVCConfig{
+							Tss: &corev1.PersistentVolumeClaimSpec{
+								AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+								Resources: corev1.VolumeResourceRequirements{
+									Requests: corev1.ResourceList{corev1.ResourceStorage: resource.MustParse("1Gi")},
+								},
+							},
+						},
+					},
+				}
+
+				Expect(k8sClient.Create(ctx, capsule)).To(Succeed())
+
+				created := &operatorv1alpha1.ConsensusCapsule{}
+				Expect(k8sClient.Get(ctx, client.ObjectKey{Name: "node1", Namespace: testNamespace}, created)).To(Succeed())
+				Expect(created.Spec.PersistentVolumeClaims).NotTo(BeNil())
+				Expect(created.Spec.PersistentVolumeClaims.Tss).NotTo(BeNil())
+				Expect(created.Spec.PersistentVolumeClaims.Tss.Resources.Requests.Storage().String()).To(Equal("1Gi"))
+
 				Expect(k8sClient.Delete(ctx, capsule)).To(Succeed())
 			})
 		})

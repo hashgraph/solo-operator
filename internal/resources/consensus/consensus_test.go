@@ -4,6 +4,7 @@ package consensus
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -704,6 +705,41 @@ func TestStatefulSetVolumes_WithPVC(t *testing.T) {
 	}
 }
 
+func TestStatefulSetVolumes_Tss(t *testing.T) {
+	r := &StatefulSetSubReconciler{}
+	tssVolume := func(capsule *operatorv1alpha1.ConsensusCapsule) (corev1.Volume, corev1.VolumeMount) {
+		volumes, mounts := r.buildVolumes(capsule, false)
+		var vol corev1.Volume
+		var mount corev1.VolumeMount
+		for _, v := range volumes {
+			if v.Name == VolumeTypeTss {
+				vol = v
+			}
+		}
+		for _, m := range mounts {
+			if m.Name == VolumeTypeTss {
+				mount = m
+			}
+		}
+		return vol, mount
+	}
+
+	capsule := newTestCapsule()
+	v, m := tssVolume(capsule)
+	if v.EmptyDir == nil {
+		t.Error("expected tss to fall back to emptyDir")
+	}
+	if m.MountPath != HapiBase+"/data/tss" || m.ReadOnly {
+		t.Errorf("unexpected tss mount: %+v", m)
+	}
+
+	capsule.Spec.PersistentVolumeClaims = &operatorv1alpha1.ConsensusPVCConfig{Tss: &corev1.PersistentVolumeClaimSpec{}}
+	v, _ = tssVolume(capsule)
+	if v.PersistentVolumeClaim == nil || v.PersistentVolumeClaim.ClaimName != "node0-tss" {
+		t.Errorf("expected tss PVC node0-tss, got %+v", v.VolumeSource)
+	}
+}
+
 func TestStatefulSetVolumes_BlockNodes(t *testing.T) {
 	capsule := newTestCapsule()
 	capsule.Spec.BlockNodesConfigRef = "node0-block-nodes"
@@ -1025,6 +1061,12 @@ func TestGetPVCNames(t *testing.T) {
 	names = GetPVCNames(capsule)
 	if len(names) != 4 {
 		t.Errorf("expected 4 PVC names, got %d: %v", len(names), names)
+	}
+
+	capsule.Spec.PersistentVolumeClaims.Tss = &corev1.PersistentVolumeClaimSpec{StorageClassName: &storageClass}
+	names = GetPVCNames(capsule)
+	if !slices.Contains(names, "node0-tss") {
+		t.Errorf("expected node0-tss in PVC names, got %v", names)
 	}
 }
 
