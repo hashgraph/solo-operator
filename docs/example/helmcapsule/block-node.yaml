@@ -22,10 +22,10 @@ spec:
 
   values:
     image:
-      # includes prebuilt plugins - adhoc downloading is not supported by operator
-      repository: ghcr.io/hiero-ledger/hiero-block-node-solo-dev
+      repository: ghcr.io/hiero-ledger/hiero-block-node-full
     plugins:
-      names: ""
+      # copy the chart's default plugin set from the image catalog; no Maven download at start
+      source: image
     resources:
       requests:
         cpu: 500m

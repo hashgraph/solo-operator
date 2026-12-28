@@ -9,7 +9,7 @@ includes:
 vars:
   BLOCKNODE: '{{.BLOCKNODE | default "false"}}'
   # Must match the consensus-node imageTag in node*/consensus-capsule.yaml.
-  CN_VERSION: '{{.CN_VERSION | default "0.79.3"}}'
+  CN_VERSION: '{{.CN_VERSION | default "0.80.0-rc.8"}}'
   YAHCLI_IMG: 'gcr.io/hedera-registry/yahcli:{{.CN_VERSION}}'
   YAHCLI_SRC: '{{.YAHCLI_SRC | default (print "/tmp/hiero-consensus-node-v" .CN_VERSION)}}'
   # Well-known local 0.0.2 genesis key.
@@ -326,25 +326,26 @@ tasks:
     desc: "Step 1 — apply a per-node NetworkUpgradePrepare and wait for the operator to validate images"
     internal: true
     cmds:
-      # Per-node operationId (node<N>-upgrade-0-79-4), as the UC mints per node in
+      # Per-node operationId (node<N>-upgrade-0-80-0-rc9), as the UC mints per node in
       # the real HFS flow; yq stamps identity onto the shared images template.
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          OP="${NODE}-upgrade-0-79-4"
+          OP="${NODE}-upgrade-0-80-0-rc9"
           echo ">> Applying NetworkUpgradePrepare for ${NODE} (operationId ${OP})..."
           yq eval "
             .metadata.name = \"${OP}-prepare\" |
             .metadata.labels.\"operator.solo.hiero.org/operation-id\" = \"${OP}\" |
-            .spec.operationId = \"${OP}\"
+            .spec.operationId = \"${OP}\" |
+            .spec.consensusCapsule = \"${NODE}\"
           " upgrade/network-upgrade-prepare.yaml | kubectl apply -f -
         done
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          echo ">> Waiting for ${NODE}-upgrade-0-79-4-prepare to succeed..."
+          echo ">> Waiting for ${NODE}-upgrade-0-80-0-rc9-prepare to succeed..."
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
-            networkupgradeprepare/${NODE}-upgrade-0-79-4-prepare -n solo-orbit --timeout=120s
+            networkupgradeprepare/${NODE}-upgrade-0-80-0-rc9-prepare -n solo-orbit --timeout=120s
         done
       - echo ">> All per-node Prepares succeeded"
 
@@ -356,7 +357,7 @@ tasks:
         set -eu
         SCHEDULED_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
         for NODE in node0 node1 node2 node3; do
-          OP="${NODE}-upgrade-0-79-4"
+          OP="${NODE}-upgrade-0-80-0-rc9"
           SELECTED=$(kubectl get networkupgradeprepare ${OP}-prepare -n solo-orbit \
             -o jsonpath='{.status.selectedSources}')
           if [ -z "$SELECTED" ] || [ "$SELECTED" = "null" ]; then
@@ -366,6 +367,7 @@ tasks:
           echo ">> Applying NetworkUpgradeFreeze for ${NODE} (operationId ${OP})..."
           jq -n \
             --arg op "$OP" \
+            --arg node "$NODE" \
             --arg scheduledTime "$SCHEDULED_TIME" \
             --argjson selectedSources "$SELECTED" \
             '{
@@ -382,12 +384,13 @@ tasks:
               spec: {
                 orbit: "solo-orbit",
                 operationId: $op,
+                consensusCapsule: $node,
                 scheduledTime: $scheduledTime,
                 images: {
                   consensusNode: {
-                    version: "0.79.4",
+                    version: "0.80.0-rc.9",
                     deterministic: {supported: false},
-                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.79.4"}]
+                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.80.0-rc.9"}]
                   }
                 },
                 selectedSources: $selectedSources
@@ -397,9 +400,9 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          echo ">> Waiting for ${NODE}-upgrade-0-79-4-freeze to succeed..."
+          echo ">> Waiting for ${NODE}-upgrade-0-80-0-rc9-freeze to succeed..."
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
-            networkupgradefreeze/${NODE}-upgrade-0-79-4-freeze -n solo-orbit --timeout=120s
+            networkupgradefreeze/${NODE}-upgrade-0-80-0-rc9-freeze -n solo-orbit --timeout=120s
         done
       - echo ">> All per-node Freeze CRs succeeded — submitting FREEZE_ONLY transaction via hashfreeze..."
       - task: upgrade:hashfreeze
@@ -444,7 +447,7 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          OP="${NODE}-upgrade-0-79-4"
+          OP="${NODE}-upgrade-0-80-0-rc9"
           SELECTED=$(kubectl get networkupgradeprepare ${OP}-prepare -n solo-orbit \
             -o jsonpath='{.status.selectedSources}')
           if [ -z "$SELECTED" ] || [ "$SELECTED" = "null" ]; then
@@ -470,12 +473,12 @@ tasks:
               spec: {
                 orbit: "solo-orbit",
                 operationId: $op,
-                consensusNode: $node,
+                consensusCapsule: $node,
                 images: {
                   consensusNode: {
-                    version: "0.79.4",
+                    version: "0.80.0-rc.9",
                     deterministic: {supported: false},
-                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.79.4"}]
+                    registries: [{image: "gcr.io/hedera-registry/consensus-node:0.80.0-rc.9"}]
                   }
                 },
                 selectedSources: $selectedSources
@@ -489,7 +492,7 @@ tasks:
         # because the operator races us by writing ReadyForProvisionerDaemon once on
         # admission; a patch landing after that wins (it never reverts PendingNodeUpgrade).
         for NODE in node0 node1 node2 node3; do
-          NAME="${NODE}-upgrade-0-79-4-execute"
+          NAME="${NODE}-upgrade-0-80-0-rc9-execute"
           echo ">> Advancing ${NAME} to PendingNodeUpgrade (bypassing UC)..."
           for i in $(seq 1 30); do
             PHASE=$(kubectl get networkupgradeexecute/${NAME} \
@@ -507,7 +510,7 @@ tasks:
       - |
         set -eu
         for NODE in node0 node1 node2 node3; do
-          NAME="${NODE}-upgrade-0-79-4-execute"
+          NAME="${NODE}-upgrade-0-80-0-rc9-execute"
           echo ">> Waiting for ${NAME} to succeed..."
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded \
             networkupgradeexecute/${NAME} \
@@ -517,7 +520,7 @@ tasks:
       - echo ">> All nodes upgraded successfully"
 
   upgrade:status:
-    desc: Show status of all per-node upgrade CRs (operationId node<N>-upgrade-0-79-4)
+    desc: Show status of all per-node upgrade CRs (operationId node<N>-upgrade-0-80-0-rc9)
     internal: true
     cmds:
       # No shared operationId label; list all upgrade CRs in the namespace.

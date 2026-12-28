@@ -168,7 +168,7 @@ var _ = Describe("E2E Tests", func() {
 									SoftwareVersion: &operatorv1alpha1.SoftwareVersion{
 										Repository: "gcr.io/hedera-registry",
 										ImageName:  "consensus-node",
-										ImageTag:   "0.79.4",
+										ImageTag:   "0.80.0-rc.9",
 									},
 								},
 							},

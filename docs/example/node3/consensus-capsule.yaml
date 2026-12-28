@@ -20,7 +20,7 @@ spec:
         softwareVersion:
           repository: "gcr.io/hedera-registry"
           imageName: "consensus-node"
-          imageTag: "0.79.3"
+          imageTag: "0.80.0-rc.8"
           imagePullPolicy: IfNotPresent
         resources:
           limits:

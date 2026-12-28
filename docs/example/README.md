@@ -56,7 +56,7 @@ task destroy:blocknode
 
 The block node is deployed before the consensus nodes so node0 starts with `block-nodes.json` and the stream properties already in place. Block signing needs a threshold of nodes streaming blocks (`BLOCKS`), so all four nodes get the block-node properties. Only node0 is connected to the block node (`FILE_AND_GRPC`); node1 to node3 write block files only (`FILE`). Config changes on a running consensus node need a pod restart, because the files are `subPath` mounts. `deploy:blocknode` runs `task deploy BLOCKNODE=true`, which also applies `helmcapsule/block-nodes-config.yaml` and `helmcapsule/applicationproperties.yaml` for every node.
 
-Requires consensus node v0.79.0+, block node 0.45.0+, and mirror node 0.166.0+ (the example uses 0.79.3, 0.48.0, and 0.168.0); upgrade them together ([version compatibility](https://github.com/hiero-ledger/hiero-block-node/blob/main/docs/block-node/operations/version-compatibility.md)). Notes:
+Requires consensus node 0.80.0-alpha.4+ (the 0.79.x line has no published container image), block node 0.45.0+, and mirror node 0.166.0+ (the example uses 0.80.0-rc.8, 0.48.0, and 0.168.0); upgrade them together ([version compatibility](https://github.com/hiero-ledger/hiero-block-node/blob/main/docs/block-node/operations/version-compatibility.md)). Notes:
 
 - Each `ConsensusCapsule` sets `persistentVolumeClaims.tss` (mounted at `data/tss`, `tss.tssKeysPath=data/tss`) so the node keeps its signing keys across restarts.
 - `limits.memory` must cover heap + direct memory + ~3 GiB of native memory used at genesis (8Gi in the example).
@@ -86,7 +86,7 @@ task operator:upgrade   # existing cluster only
 task test:ivy
 ```
 
-- No published yahcli image matches consensus-node `0.79.3`, so `yahcli:build` clones `hiero-consensus-node` at `v0.79.3` into `/tmp` and builds `gcr.io/hedera-registry/yahcli:0.79.3`. It needs JDK 25 (`JAVA_HOME`) and takes a while the first time; later runs reuse the image.
+- No published yahcli image matches consensus-node `0.80.0-rc.8`, so `yahcli:build` clones `hiero-consensus-node` at `v0.80.0-rc.8` into `/tmp` and builds `gcr.io/hedera-registry/yahcli:0.80.0-rc.8`. It needs JDK 25 (`JAVA_HOME`) and takes a while the first time; later runs reuse the image.
 - Override with `CN_VERSION=...` when the node version changes, and `IVY_SCENARIOS="--crypto ..."` to pick scenarios.
 - Each run is a Job in `solo-orbit` (`yahcli-ivy-direct`, `yahcli-ivy-proxy`); see `kubectl -n solo-orbit logs job/yahcli-ivy-proxy`.
 

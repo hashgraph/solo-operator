@@ -14,25 +14,25 @@
 #   3. Patches ConsensusCapsule with new image digests, clears offline → pod restarts
 #   4. Waits for UC to report ACTIVE → Succeeded
 #
-# consensusNode is templated by the upgrade:execute task; this file is a template.
+# consensusCapsule is templated by the upgrade:execute task; this file is a template.
 apiVersion: operator.solo.hiero.org/v1alpha1
 kind: NetworkUpgradeExecute
 metadata:
-  name: upgrade-0-79-4-execute-NODENAME
+  name: upgrade-0-80-0-rc9-execute-NODENAME
   namespace: solo-orbit
   labels:
-    operator.solo.hiero.org/operation-id: upgrade-0-79-4
+    operator.solo.hiero.org/operation-id: upgrade-0-80-0-rc9
     operator.solo.hiero.org/step: execute
 spec:
   orbit: solo-orbit
-  operationId: upgrade-0-79-4
-  consensusNode: NODENAME
+  operationId: upgrade-0-80-0-rc9
+  consensusCapsule: NODENAME
   images:
     consensusNode:
-      version: "0.79.4"
+      version: "0.80.0-rc.9"
       deterministic:
         supported: false
       registries:
-        - image: gcr.io/hedera-registry/consensus-node:0.79.4
+        - image: gcr.io/hedera-registry/consensus-node:0.80.0-rc.9
   # Populated at apply time by the upgrade:execute task from Prepare status.
   selectedSources: {}
