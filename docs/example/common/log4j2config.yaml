@@ -42,6 +42,10 @@ spec:
           <AppenderRef ref="Console"/>
           <AppenderRef ref="RollingFile"/>
         </Logger>
+        <Logger name="com.hedera.node.app.tss" level="INFO" additivity="false">
+          <AppenderRef ref="Console"/>
+          <AppenderRef ref="RollingFile"/>
+        </Logger>
         <Root level="WARN">
           <AppenderRef ref="Console"/>
           <AppenderRef ref="RollingFile"/>

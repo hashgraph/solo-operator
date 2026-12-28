@@ -88,10 +88,10 @@ var _ = Describe("E2E Tests", func() {
 			})
 		})
 
-		Context("ConsensusCapsule CRD", func() {
+		Context("ConsensusCapsule CRD", Ordered, func() {
 			const testNamespace = "e2e-consensus-test"
 
-			BeforeEach(func() {
+			BeforeAll(func() {
 				err := createNamespace(ctx, testNamespace)
 				if err != nil {
 					// Namespace might already exist
@@ -99,7 +99,7 @@ var _ = Describe("E2E Tests", func() {
 				}
 			})
 
-			AfterEach(func() {
+			AfterAll(func() {
 				_ = deleteNamespace(ctx, testNamespace)
 			})
 
