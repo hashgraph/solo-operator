@@ -1285,6 +1285,11 @@ func (in *ConsensusPVCConfig) DeepCopyInto(out *ConsensusPVCConfig) {
 		*out = new(v1.PersistentVolumeClaimSpec)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.Tss != nil {
+		in, out := &in.Tss, &out.Tss
+		*out = new(v1.PersistentVolumeClaimSpec)
+		(*in).DeepCopyInto(*out)
+	}
 	if in.UCData != nil {
 		in, out := &in.UCData, &out.UCData
 		*out = new(v1.PersistentVolumeClaimSpec)

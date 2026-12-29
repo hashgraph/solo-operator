@@ -478,6 +478,11 @@ func (r *StatefulSetSubReconciler) buildVolumes(capsule *operatorv1alpha1.Consen
 		volumes = append(volumes, volumeOrEmptyDir(v.name, PVCName(capsule, v.name), v.spec))
 		volumeMounts = append(volumeMounts, corev1.VolumeMount{Name: v.name, MountPath: v.mountPath})
 	}
+	// Only with a PVC: an always-present volume would roll every node at once on operator upgrade.
+	if hasTssPVC(capsule) {
+		volumes = append(volumes, volumeOrEmptyDir(VolumeTypeTss, PVCName(capsule, VolumeTypeTss), pvc.Tss))
+		volumeMounts = append(volumeMounts, corev1.VolumeMount{Name: VolumeTypeTss, MountPath: HapiBase + "/data/tss"})
+	}
 
 	// ── Secret volumes ───────────────────────────────────────────────────────
 
@@ -948,13 +953,13 @@ func (r *StatefulSetSubReconciler) buildUcContainer(capsule *operatorv1alpha1.Co
 	return container
 }
 
-// applyFSGroup sets fsGroup for Cheetah PVC sharing and group-readable key volumes.
+// applyFSGroup sets fsGroup for Cheetah PVC sharing, group-readable key volumes, and the writable TSS PVC.
 func (r *StatefulSetSubReconciler) applyFSGroup(sts *appsv1.StatefulSet, capsule *operatorv1alpha1.ConsensusCapsule) {
 	containers := capsule.Spec.PodProperties.Containers
 	cheetahEnabled := (containers.BlocksUploader != nil && containers.BlocksUploader.Enabled) ||
 		(containers.RecordsUploader != nil && containers.RecordsUploader.Enabled) ||
 		(containers.EventsUploader != nil && containers.EventsUploader.Enabled)
-	if !cheetahEnabled && !mountsSecretKeys(capsule) {
+	if !cheetahEnabled && !mountsSecretKeys(capsule) && !hasTssPVC(capsule) {
 		return
 	}
 	psc := sts.Spec.Template.Spec.SecurityContext
@@ -983,6 +988,11 @@ func warnHostPathVolumes(ctx context.Context, capsule *operatorv1alpha1.Consensu
 func mountsSecretKeys(capsule *operatorv1alpha1.ConsensusCapsule) bool {
 	s := capsule.Spec.Secrets
 	return s != nil && s.HostPath == nil && s.SecretResources != nil
+}
+
+func hasTssPVC(capsule *operatorv1alpha1.ConsensusCapsule) bool {
+	p := capsule.Spec.PersistentVolumeClaims
+	return p != nil && p.Tss != nil
 }
 
 // applyImagePullSecrets collects ImagePullSecrets from every container's SoftwareVersion

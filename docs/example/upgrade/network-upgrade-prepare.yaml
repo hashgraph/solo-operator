@@ -16,25 +16,26 @@
 apiVersion: operator.solo.hiero.org/v1alpha1
 kind: NetworkUpgradePrepare
 metadata:
-  name: upgrade-0-74-2-prepare
+  name: upgrade-0-80-0-rc9-prepare
   namespace: solo-orbit
   labels:
-    operator.solo.hiero.org/operation-id: upgrade-0-74-2
+    operator.solo.hiero.org/operation-id: upgrade-0-80-0-rc9
     operator.solo.hiero.org/step: prepare
 spec:
   orbit: solo-orbit
-  operationId: upgrade-0-74-2
+  operationId: upgrade-0-80-0-rc9
+  consensusCapsule: NODENAME
   images:
     consensusNode:
-      version: "0.74.2"
+      version: "0.80.0-rc.9"
       deterministic:
         supported: false
       registries:
-        - image: gcr.io/hedera-registry/consensus-node:0.74.2
+        - image: gcr.io/hedera-registry/consensus-node:0.80.0-rc.9
           layerHashes:
             linux/amd64:
-              - sha256:2e45d3d37f61a52e943f9099c530f861ec1309565de43af8eece36c1e6e56c2d
-              - sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef
+              - sha256:02553b999fc231a45376ed463c6fc50b8ffb38e973f6eb4e71873b37c92d9493
+              - sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1
             linux/arm64:
-              - sha256:4162357a337b3f840df16baed0fc504836ee095afa58a15bf51cbf7db505a3ad
-              - sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef
+              - sha256:ccbbf0c11d1ebe6b19014b3f6335f2c6cb50e62af438660e3df4a1e8e18f97dc
+              - sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1

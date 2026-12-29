@@ -555,6 +555,10 @@ type ConsensusPVCConfig struct {
 	// +optional
 	Upgrade *corev1.PersistentVolumeClaimSpec `json:"upgrade,omitempty"`
 
+	// → HapiApp2.0/data/tss; required with TSS (set tss.tssKeysPath=data/tss), keys are lost on restart without it.
+	// +optional
+	Tss *corev1.PersistentVolumeClaimSpec `json:"tss,omitempty"`
+
 	// → /opt/solo/weaver/uc (UC sidecar runtime root: crs/, events/, backup/, uc.sock).
 	// When nil an emptyDir is used — suitable for local dev and CI. Set this for
 	// cluster-only deployments where UC state must survive pod restarts.

@@ -137,7 +137,7 @@ The chart is published to `oci://ghcr.io/hashgraph/solo-operator/solo-operator-c
 | `flow-release-deploy-artifact.yaml` | `workflow_dispatch` | Semantic release → helm publish → docker publish |
 | `zxc-helm-check.yaml` | reusable | Helm lint + template validation |
 | `zxc-release.yaml` | reusable | Semantic release + helm package/push |
-| `flow-nightly-test.yaml` | schedule | Nightly E2E tests |
+| `flow-nightly-test.yaml` | `workflow_dispatch` | Nightly E2E: docs/example network with block node + `verify:blocknode` |
 
 ## Error Handling
 

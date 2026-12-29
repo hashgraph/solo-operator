@@ -1069,6 +1069,17 @@ func TestApplyFSGroup_SecretKeys(t *testing.T) {
 		}
 	})
 
+	t.Run("TSS PVC alone gets fsGroup", func(t *testing.T) {
+		capsule := capsuleWithImage("v0.79.4")
+		capsule.Spec.PersistentVolumeClaims = &operatorv1alpha1.ConsensusPVCConfig{Tss: &corev1.PersistentVolumeClaimSpec{}}
+		sts := &appsv1.StatefulSet{}
+		r.applyFSGroup(sts, capsule)
+		psc := sts.Spec.Template.Spec.SecurityContext
+		if psc == nil || psc.FSGroup == nil || *psc.FSGroup != HederaUID {
+			t.Fatalf("expected fsGroup %d, got %+v", HederaUID, psc)
+		}
+	})
+
 	t.Run("hostPath keys leave the pod security context alone", func(t *testing.T) {
 		capsule := capsuleWithImage("v0.50.0")
 		capsule.Spec.Secrets = &operatorv1alpha1.ConsensusSecrets{HostPath: &corev1.HostPathVolumeSource{Path: "/keys"}}
